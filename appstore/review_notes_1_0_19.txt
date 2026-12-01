@@ -1,0 +1,10 @@
+[Version 1.0.19 — build 33]
+
+- Change: push notifications are now available on iOS (Firebase Cloud Messaging). The app asks for notification permission once, after the user's first gacha result, and users can turn notifications on/off at any time in My Page ("マイページ"). Notifications are only sent by the shop for announcements such as monthly event results; no marketing data is collected. Users who decline can use the app normally.
+- Change: the optional Google Maps review button now opens the Google review page directly (no photo-save step).
+- Minor fix: visit points for the top rank were corrected.
+
+Demo account (same as before): kakigawatei+appreview@gmail.com / (password: see private file, not in repo)
+Phone verification (unchanged): test number 080-0000-0001, code 246810 — no real SMS is sent.
+
+Please do not delete the demo account during review (the reviewer would no longer be able to sign in).
