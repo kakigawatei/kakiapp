@@ -11,7 +11,7 @@ import {
   RecaptchaVerifier, signInWithPhoneNumber, linkWithPhoneNumber,
   PhoneAuthProvider, linkWithCredential
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { initializeFirestore, doc, getDoc, getDocFromServer, setDoc, deleteDoc, collection, getDocs, addDoc, updateDoc, increment, deleteField, query, where, orderBy, limit, startAfter, writeBatch, runTransaction, getCountFromServer, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { initializeFirestore, onSnapshot, doc, getDoc, getDocFromServer, setDoc, deleteDoc, collection, getDocs, addDoc, updateDoc, increment, deleteField, query, where, orderBy, limit, startAfter, writeBatch, runTransaction, getCountFromServer, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyDtDZIEQtBzjujnpTDcXt1QeEU2r-wbg74",
@@ -28,6 +28,21 @@ const auth = isNativeApp ? initializeAuth(app, { persistence: indexedDBLocalPers
    → 接続方式を自動判定させる。Web版には影響なし */
 const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 auth.languageCode = "ja";
+
+/* 混み具合カード（2026-12-03 masa 案A）: config.js の crowdStores で enabled の店ごとに kakiapp_settings/<doc> を onSnapshot で見る（公開で読める・ログイン不要）。
+   届いたら window.kakiCrowd[storeId] = { data, err } に入れて "kakicrowd" を投げる → index.html の crowdRender が描く */
+window.kakiCrowd = {};
+for (const st of ((window.KAKI_CONFIG && window.KAKI_CONFIG.crowdStores) || []).filter(x => x.enabled && x.doc)) {
+  window.kakiCrowd[st.storeId] = { data: null, err: null };
+  try {
+    onSnapshot(doc(db, "kakiapp_settings", st.doc), snap => {
+      const d = snap.exists() ? snap.data() : null;
+      if (d) d.updatedAtMs = d.updatedAt && typeof d.updatedAt.toMillis === "function" ? d.updatedAt.toMillis() : null;
+      window.kakiCrowd[st.storeId] = { data: d, err: null };
+      window.dispatchEvent(new Event("kakicrowd"));
+    }, e => { window.kakiCrowd[st.storeId] = { data: null, err: String(e && e.code || e) }; window.dispatchEvent(new Event("kakicrowd")); });
+  } catch (e) { window.kakiCrowd[st.storeId].err = String(e); }
+}
 
 /* ネットワーク待ちで画面が固まらないように、全部に制限時間を付ける */
 const withTimeout = (p, ms, label) => Promise.race([

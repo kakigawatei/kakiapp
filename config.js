@@ -39,6 +39,17 @@ window.KAKI_CONFIG = {
       hours: [{ days: [0, 2, 3, 4, 5, 6], open: "11:00", close: "14:15" }, { days: [2, 4, 5, 6], open: "18:00", close: "23:00" }] },   // 火木金土 昼夜・水日 昼のみ・月曜定休（2026-10-20 店長確認）
   ],
   checkinGrace: { before: 15, after: 30 },
+  // 混み具合カード「いまの○○」（ホーム上部・2026-12-03 masa 案A）。店ごとに1行＝この表だけ直せば店を足せる。enabled:true の店だけカードを出す
+  // doc＝Firestore kakiapp_settings/<doc>（店のカメラ判定が書く・読むのは誰でも・書くのは運営だけ）。hours＝カメラ判定が動いている時間（外は「営業時間外」）
+  // staleMin 分より古い・health が ok でない時は「いまは分かりません」（間違った色を出さない）
+  // 色＝人数の合計（カウンター＋小上がり）yellow 未満🟢／yellow 以上🟡／red 以上🔴・お待ちがある or 席が全部埋まっていたら🔴。小上がりの人数が届かない時は1卓 perTable 人で数える
+  crowdStores: [
+    { storeId: "nagaoka", name: "長岡本店", doc: "crowd_nagaoka", enabled: true, counterMax: 6, tables: 2, perTable: 3, staleMin: 5, yellow: 6, red: 12,
+      openText: "11:00〜14:30／17:00〜20:15",
+      hours: [{ days: [0, 1, 2, 3, 4, 5, 6], open: "10:50", close: "14:50" }, { days: [0, 1, 2, 3, 4, 5, 6], open: "16:50", close: "20:45" }] },
+    // 仙台連坊店（カメラ設置済み・営業時間と席数は未確認＝確かめてから enabled:true にする）
+    // { storeId: "sendai", name: "仙台連坊店", doc: "crowd_sendai", enabled: false, counterMax: ?, tables: ?, perTable: 3, staleMin: 5, yellow: ?, red: ?, openText: "", hours: [] },
+  ],
   // 公式サイト・インスタ（マイページ下の「公式サイト・Instagram」・2026-10-18 お客様の要望）。店ごとのインスタは id で stores と対応
   links: {
     site: "https://kakigawatei.com/",

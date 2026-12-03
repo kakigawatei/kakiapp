@@ -300,6 +300,18 @@
   #qrScan .qs-btns button { flex: 1; padding: 12px; border-radius: 999px; border: none; font-size: 15px; font-weight: 700; }
   #qrScanPhoto { background: #f4efe6; color: var(--ink); }
   #qrScanClose { background: #4a4036; color: #f4efe6; }
+
+  /* 混み具合カード「いまの○○」（店ごと・・Tapo カメラ判定・2026-12-03 masa 案A） */
+  .crowd-card h2 { margin-bottom: 10px; }
+  .crowd-card .cr-st { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #f4f1ec; }
+  .crowd-card .cr-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; background: #b5ada3; box-shadow: 0 0 0 4px rgba(181,173,163,.25); }
+  .crowd-card .cr-msg { font-size: 17px; font-weight: 800; color: var(--ink); letter-spacing: .03em; }
+  .crowd-card[data-lv="green"] .cr-st { background: #e9f5ee; } .crowd-card[data-lv="green"] .cr-dot { background: #2e8b57; box-shadow: 0 0 0 4px rgba(46,139,87,.2); } .crowd-card[data-lv="green"] .cr-msg { color: #23704a; }
+  .crowd-card[data-lv="yellow"] .cr-st { background: #fdf5dc; } .crowd-card[data-lv="yellow"] .cr-dot { background: #e0a800; box-shadow: 0 0 0 4px rgba(224,168,0,.22); } .crowd-card[data-lv="yellow"] .cr-msg { color: #8a6500; }
+  .crowd-card[data-lv="red"] .cr-st { background: #fbeae7; } .crowd-card[data-lv="red"] .cr-dot { background: #c0392b; box-shadow: 0 0 0 4px rgba(192,57,43,.2); } .crowd-card[data-lv="red"] .cr-msg { color: #a12e22; }
+  .crowd-card .cr-seats { margin-top: 10px; font-size: 14.5px; font-weight: 700; color: var(--ink); }
+  .crowd-card .cr-seats b { font-size: 18px; font-family: var(--mincho); margin: 0 1px; }
+  .crowd-card .cr-at { margin-top: 4px; }
 </style>
 <link rel="stylesheet" href="kintsugi-repair.css">
 </head>
@@ -436,6 +448,7 @@
     <div class="copy"><div class="s1">来店で、ポイント。</div><div class="s2">柿川亭アプリ</div><div class="s3">たまったら油そば一杯と交換。<br>ルーレットとガチャもここから。</div></div>
   </div>
   <main>
+    <div id="crowdCards"></div><!-- 混み具合カード（config.js crowdStores の enabled の店ごとに crowdRender が作る） -->
     <div class="card">
       <div class="rankline">
         <div class="badge" id="rankBadge">🍜</div>
@@ -2304,6 +2317,56 @@ window.kakiStart = function () {
   /* 高校対抗: 統合・改名の反映 → ホームのカードとランキングを描く（裏で。失敗しても本体は動く） */
   if (window.kakiTeams) window.kakiTeams.sync().catch(() => {}).then(() => teamCreditToday()).then(() => teamRender(true)).then(() => cardsRender()).catch(() => {});
 };
+
+
+/* 混み具合カード「いまの○○」（2026-12-03 masa 案A）。店の設定は config.js の crowdStores（enabled の店だけ）。データは auth.js の onSnapshot → window.kakiCrowd[storeId]。
+   時間外＝「営業時間外」／営業時間内なのにデータが古い・health が ok でない・届かない＝「いまは分かりません」（間違った色を出さない） */
+function crowdInHours(cfg) {
+  const j = new Date(nowMs() + 9 * 3600e3), dow = j.getUTCDay(), mi = j.getUTCHours() * 60 + j.getUTCMinutes();
+  const toMin = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return m ? (+m[1]) * 60 + (+m[2]) : -1; };
+  return (cfg.hours || []).some(h => (h.days || []).includes(dow) && mi >= toMin(h.open) && mi < toMin(h.close));
+}
+function crowdRenderOne(cfg, card) {
+  const q = c => card.querySelector(c), msg = q(".cr-msg"), seats = q(".cr-seats"), at = q(".cr-at");
+  const show = (lv, text, seatHtml, atText) => {
+    card.dataset.lv = lv; msg.textContent = text;
+    seats.style.display = seatHtml ? "" : "none"; seats.innerHTML = seatHtml || "";
+    at.textContent = atText || "店内カメラで席の空きを自動で見ています";
+  };
+  if (!crowdInHours(cfg)) { show("none", "営業時間外", "", cfg.openText ? "営業中（" + cfg.openText + "）に、席の空きをお知らせします" : "営業中に、席の空きをお知らせします"); return; }
+  const d = window.kakiCrowd && window.kakiCrowd[cfg.storeId] && window.kakiCrowd[cfg.storeId].data;
+  const ms = d && (d.updatedAtMs || Date.parse(d.at || ""));
+  const fresh = ms && (nowMs() - ms) < (cfg.staleMin || 5) * 60e3 && (nowMs() - ms) > -5 * 60e3;
+  if (!d || !fresh || (d.health && d.health !== "ok")) { show("none", "いまは分かりません", "", "少し時間をおいて、もう一度ご覧ください"); return; }
+  const max = +d.counterMax || cfg.counterMax || 6, cnt = Math.max(0, +d.counter || 0), tables = cfg.tables || 2;
+  const tUsed = (d.zashikiBack ? 1 : 0) + (d.zashikiFront ? 1 : 0);
+  const cFree = Math.max(0, max - cnt), tFree = Math.max(0, tables - tUsed);
+  const per = cfg.perTable || 3;
+  const tbl = (n, b) => (typeof n === "number" ? n : (b ? per : 0));
+  const people = cnt + tbl(d.zashikiBackN, d.zashikiBack) + tbl(d.zashikiFrontN, d.zashikiFront);
+  const lv = (d.waiting || (cFree === 0 && tFree === 0) || people >= (cfg.red || 12)) ? "red" : people >= (cfg.yellow || 6) ? "yellow" : "green";
+  const text = { green: "空いています", yellow: "少し混んでいます", red: "お待ちがあります" }[lv];
+  const j = new Date(ms + 9 * 3600e3);
+  show(lv, text, "カウンター 空き<b>" + cFree + "</b>席・小上がり 空き<b>" + tFree + "</b>卓",
+    j.getUTCHours() + "時" + j.getUTCMinutes() + "分 時点（店内カメラで自動判定）");
+}
+function crowdRender() {
+  const box = document.getElementById("crowdCards"); if (!box) return;
+  for (const cfg of (C.crowdStores || []).filter(x => x.enabled && x.doc)) {
+    let card = box.querySelector('[data-store="' + cfg.storeId + '"]');
+    if (!card) {
+      card = document.createElement("div"); card.className = "card crowd-card"; card.dataset.store = cfg.storeId; card.dataset.lv = "none";
+      card.innerHTML = '<h2></h2><div class="cr-st"><span class="cr-dot"></span><span class="cr-msg"></span></div><div class="cr-seats" style="display:none"></div><p class="muted cr-at"></p>';
+      card.querySelector("h2").textContent = "いまの" + (cfg.name || cfg.storeId);
+      box.appendChild(card);
+    }
+    try { crowdRenderOne(cfg, card); } catch (e) {}
+  }
+}
+window.addEventListener("kakicrowd", () => { try { crowdRender(); } catch (e) {} });
+setInterval(() => { try { crowdRender(); } catch (e) {} }, 30e3);   /* 古くなった・時間外になったを30秒ごとに見直す */
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") try { crowdRender(); } catch (e) {} });
+try { crowdRender(); } catch (e) {}
 
 render();
 </script>
