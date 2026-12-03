@@ -34,7 +34,7 @@ window.KAKI_CONFIG = {
   // 受付は開店 checkinGrace.before 分前〜閉店 checkinGrace.after 分後。🟥 Firestore ルール（storeOpen）にも同じ時間が書いてある＝変えるときは両方を同じ日に直す。正典 kakigawatei-aeo/entity_dictionary.md
   stores: [
     { id: "nagaoka", name: "柿川亭 長岡本店", lat: 37.443615, lng: 138.849167, radius: 50,  // 南町1-10-16（公式サイト住所・国土地理院ジオコーダ）。半径 150→50m（masa 2026-11-11 13:27「距離50mにして」）
-      hours: [{ days: [0, 1, 2, 3, 4, 5, 6], open: "11:00", close: "14:30" }, { days: [0, 1, 2, 3, 4, 5, 6], open: "17:00", close: "20:15" }] },   // 不定休＝曜日の制限なし
+      hours: [{ days: [0, 1, 2, 3, 4, 5, 6], open: "11:00", close: "14:30" }, { days: [0, 1, 2, 3, 4, 5, 6], open: "17:00", close: "20:00" }] },   // 不定休＝曜日の制限なし
     { id: "sendai", name: "柿川亭 仙台連坊店", lat: 38.251450, lng: 140.889099, radius: 80,  // 仙台市若林区連坊小路81 熊谷ビル103（公式サイト住所・国土地理院ジオコーダ 2026-09-03）
       hours: [{ days: [0, 2, 3, 4, 5, 6], open: "11:00", close: "14:15" }, { days: [2, 4, 5, 6], open: "18:00", close: "23:00" }] },   // 火木金土 昼夜・水日 昼のみ・月曜定休（2026-10-20 店長確認）
   ],
@@ -45,7 +45,7 @@ window.KAKI_CONFIG = {
   // 色＝人数の合計（カウンター＋小上がり）yellow 未満🟢／yellow 以上🟡／red 以上🔴・お待ちがある or 席が全部埋まっていたら🔴。小上がりの人数が届かない時は1卓 perTable 人で数える
   crowdStores: [
     { storeId: "nagaoka", name: "長岡本店", doc: "crowd_nagaoka", enabled: true, counterMax: 6, tables: 2, perTable: 3, staleMin: 5, yellow: 6, red: 12,
-      openText: "11:00〜14:30／17:00〜20:15",
+      openText: "11:00〜14:30／17:00〜20:00",
       hours: [{ days: [0, 1, 2, 3, 4, 5, 6], open: "10:50", close: "14:50" }, { days: [0, 1, 2, 3, 4, 5, 6], open: "16:50", close: "20:45" }] },
     // 仙台連坊店（カメラ設置済み・営業時間と席数は未確認＝確かめてから enabled:true にする）
     // { storeId: "sendai", name: "仙台連坊店", doc: "crowd_sendai", enabled: false, counterMax: ?, tables: ?, perTable: 3, staleMin: 5, yellow: ?, red: ?, openText: "", hours: [] },
