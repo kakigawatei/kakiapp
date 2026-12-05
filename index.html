@@ -2331,7 +2331,7 @@ function crowdRenderOne(cfg, card) {
   const show = (lv, text, seatHtml, atText) => {
     card.dataset.lv = lv; msg.textContent = text;
     seats.style.display = seatHtml ? "" : "none"; seats.innerHTML = seatHtml || "";
-    at.textContent = atText || "店内カメラで席の空きを自動で見ています";
+    at.textContent = atText || "";
   };
   if (!crowdInHours(cfg)) { show("none", "営業時間外", "", cfg.openText ? "営業中（" + cfg.openText + "）に、席の空きをお知らせします" : "営業中に、席の空きをお知らせします"); return; }
   const d = window.kakiCrowd && window.kakiCrowd[cfg.storeId] && window.kakiCrowd[cfg.storeId].data;
@@ -2348,7 +2348,7 @@ function crowdRenderOne(cfg, card) {
   const text = { green: "空いています", yellow: "少し混んでいます", red: "お待ちがあります" }[lv];
   const j = new Date(ms + 9 * 3600e3);
   show(lv, text, "カウンター 空き<b>" + cFree + "</b>席・小上がり 空き<b>" + tFree + "</b>卓",
-    j.getUTCHours() + "時" + j.getUTCMinutes() + "分 時点（店内カメラで自動判定）");
+    j.getUTCHours() + "時" + j.getUTCMinutes() + "分 時点");
 }
 function crowdRender() {
   const box = document.getElementById("crowdCards"); if (!box) return;
