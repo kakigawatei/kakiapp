@@ -1,0 +1,8 @@
+[Version 1.0.20 — build 35]
+
+- Minor change: the wording on the home screen "crowd level" card for the Nagaoka main shop was simplified (it now shows only the time of the last update). No new features; no user data is collected.
+
+Demo account (same as before): kakigawatei+appreview@gmail.com / (password: see private file, not in repo)
+Phone verification (unchanged): test number 080-0000-0001, code 246810 — no real SMS is sent.
+
+Please do not delete the demo account during review (the reviewer would no longer be able to sign in).
