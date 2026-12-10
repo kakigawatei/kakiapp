@@ -153,9 +153,19 @@
       <input type="number" id="c-minvisits" min="0" max="999" value="1">
       <p class="note">1以上にすると、来店チェックインをしたことがない人（作っただけのアカウント）には配られません。</p>
       <div class="row"><input type="checkbox" id="c-active" checked><label for="c-active">有効にする（オフにすると止まる）</label></div>
+      <div class="row"><input type="checkbox" id="c-gift"><label for="c-gift">クリスマスのプレゼントを開けた人に渡す（まだアップデートしていない人には、開いた時に入ります）</label></div>
       <button class="btn-primary" id="c-post-btn">キャンペーンを作る</button>
       <div class="msg" id="c-post-msg"></div>
       <p class="note">同じ人が二度受け取ることはできません（受け取りは本人のデータに記録）。作ったあとに数字や期間を変えたいときは、削除して作り直してください。</p>
+    </div>
+
+    <div class="card">
+      <h2>🎄 ホームの絵をクリスマスにする</h2>
+      <div class="row"><input type="checkbox" id="x-on"><label for="x-on">クリスマスにする</label></div>
+      <label for="x-from">はじめる日</label><input type="date" id="x-from" value="2026-12-12">
+      <label for="x-until">おわる日</label><input type="date" id="x-until" value="2026-12-25">
+      <button class="btn-primary" id="x-save">保存する</button>
+      <div class="msg" id="x-msg"></div>
     </div>
 
     <div class="card">
@@ -277,7 +287,7 @@
       $("app").classList.remove("hidden");
       $("who-email").textContent = user.email || user.displayName || "(不明)";
       if ($("who-uid")) $("who-uid").textContent = user.uid;
-      loadList(); loadCampaigns(); loadTeams(); fillSeason(); loadVerify(); loadBoard(); loadPush(); loadQr();
+      loadList(); loadXmas(); loadCampaigns(); loadTeams(); fillSeason(); loadVerify(); loadBoard(); loadPush(); loadQr();
     } else {
       $("app").classList.add("hidden");
       $("login-card").classList.remove("hidden");
@@ -303,6 +313,15 @@
     } finally { $("post-btn").disabled = false; }
   });
 
+  /* ---------- クリスマス（2026-12-11）---------- */
+  async function loadXmas(){ try { const s = await getDoc(doc(db,"kakiapp_settings","xmas")); if(!s.exists()) return; const d = s.data(); $("x-on").checked = !!d.on; if(d.from) $("x-from").value = d.from; if(d.until) $("x-until").value = d.until; } catch(e){ showMsg($("x-msg"),"読めませんでした："+(e.code||e.message),false); } }
+  $("x-save").addEventListener("click", async () => {
+    const from = $("x-from").value, until = $("x-until").value;
+    if(!from || !until || from > until){ showMsg($("x-msg"),"はじめる日とおわる日を確かめてください。",false); return; }
+    try { await setDoc(doc(db,"kakiapp_settings","xmas"), { on: $("x-on").checked, from, until }, { merge: true }); showMsg($("x-msg"), $("x-on").checked ? "保存しました。期間中はクリスマスの絵になります。" : "保存しました。ふだんの絵です。", true); }
+    catch(e){ showMsg($("x-msg"),"保存できませんでした："+(e.code||e.message),false); }
+  });
+
   /* ---------- キャンペーン（2026-09-10）---------- */
   (function(){ const d=new Date(); const p=(n)=>String(n).padStart(2,"0"); $("c-from").value = d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); })();
   $("c-target").addEventListener("change", () => { $("c-before-wrap").classList.toggle("hidden", $("c-target").value !== "before"); });
@@ -316,7 +335,7 @@
     if(target === "before" && !eligibleBefore){ showMsg($("c-post-msg"),"「この日」を入れてください。",false); return; }
     $("c-post-btn").disabled = true;
     try {
-      await addDoc(collection(db,"kakiapp_campaigns"), { title, body, points, from, until, target, eligibleBefore: target === "before" ? eligibleBefore : "", minVisits, active, createdAt: serverTimestamp() });
+      await addDoc(collection(db,"kakiapp_campaigns"), { title, body, points, from, until, target, eligibleBefore: target === "before" ? eligibleBefore : "", minVisits, active, gift: $("c-gift").checked, createdAt: serverTimestamp() });
       showMsg($("c-post-msg"), "作りました。期間に入ると対象の人に配られます。", true);
       $("c-title").value=""; $("c-body").value=""; $("c-points").value="";
       loadCampaigns();
