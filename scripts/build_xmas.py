@@ -10,6 +10,8 @@ js=js.replace("setTimeout(() => { if (!santa && !gift) spawnSanta(false); }, 800
 a="function loop(t) {\n"; assert js.count(a)==1
 js=js.replace(a,a+"  if (!on) { running = false; return; }\n  if (t - lastT < 14) { requestAnimationFrame(loop); return; }\n  lastT = t;\n")
 js=re.sub(r"\nrequestAnimationFrame\(loop\);\n+$|\nrequestAnimationFrame\(loop\);\n\n","\n",js)
+js=js.replace('for (const l of lights)','for (const l of lightsOn ? lights : [])')
+assert 'lightsOn ? lights' in js
 out='''/* クリスマス（ホームの上の絵・2026-12-11 masa）。scripts/build_xmas.py で作る。
    Firestore kakiapp_settings/xmas {on, from, until, img} を読み、期間内だけ動く（admin.html で切り替え）。
    12/25 の 50P は キャンペーン（kakiapp_campaigns の gift:true）＝プレゼントを開けた時に受け取る。
@@ -17,7 +19,7 @@ out='''/* クリスマス（ホームの上の絵・2026-12-11 masa）。scripts
 (() => {
 const q = new URLSearchParams(location.search), PREVIEW = q.get("xmas") === "preview" && !window.Capacitor, PGIFT = PREVIEW && q.get("gift") === "1";
 const heroCard = document.getElementById("hero");
-let on = false, running = false, lastT = 0, timer = null;
+let lightsOn = true, on = false, running = false, lastT = 0, timer = null;
 const canvas = document.createElement("canvas"); canvas.id = "xmasCanvas";
 const giftHint = document.createElement("button"); giftHint.id = "xmasHint"; giftHint.type = "button"; giftHint.textContent = "🎁 プレゼントをあける";
 const cutinEl = document.createElement("div"); cutinEl.id = "xmasCutin";
@@ -41,9 +43,13 @@ canvas.addEventListener("click", e => {
   if (giftScreenPos && Math.hypot(e.clientX - r.left - giftScreenPos.x, e.clientY - r.top - giftScreenPos.y) < 42) openGift();
 });
 const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+/* 最後にチェックインした店の絵（まだの人は長岡）。見本は &store=sendai */
+const shop = () => { const id = (PREVIEW && q.get("store")) || (typeof store !== "undefined" && store.s.lastStore); return id === "sendai" ? "sendai" : "nagaoka"; };
+const pic = () => "assets/xmas_hero_" + shop() + ".jpg";
 function start(img) {
+  heroCard.style.backgroundImage = 'url("' + img + '")'; lightsOn = shop() === "nagaoka";
   if (on) return; on = true;
-  heroCard.classList.add("xmas"); heroCard.style.backgroundImage = 'url("' + img + '")';
+  heroCard.classList.add("xmas");
   if (!canvas.parentNode) { heroCard.append(canvas, giftHint); document.body.append(cutinEl); }
   resize();
   if (still) { giftHint.classList.add("show"); canvas.style.display = "none"; return; }   /* 動きを減らす設定: 絵とボタンだけ */
@@ -52,7 +58,7 @@ function start(img) {
 }
 function stop() { if (!on) return; on = false; heroCard.classList.remove("xmas"); heroCard.style.backgroundImage = ""; giftHint.classList.remove("show"); cutinEl.classList.remove("show"); santa = gift = null; }
 async function check() {
-  if (PREVIEW) { start("assets/xmas_hero.jpg"); return; }
+  if (PREVIEW) { start(pic()); return; }
   try {
     const r = await fetch("https://firestore.googleapis.com/v1/projects/kakigawatei-franchise/databases/(default)/documents/kakiapp_settings/xmas", { cache: "no-store" });
     if (r.status === 404) { stop(); return; }
@@ -61,7 +67,7 @@ async function check() {
     const live = f.on && f.on.booleanValue === true && sv("from") && sv("until") && t >= sv("from") && t <= sv("until");
     const u = sv("img");
     if (!live) { stop(); return; }
-    start(/^https:\\/\\/kakigawatei\\.(github\\.io|com)\\/[\\w\\/.-]+\\.(jpg|webp|png)(\\?v=\\d+)?$/.test(u) ? u : "assets/xmas_hero.jpg");
+    start(/^https:\\/\\/kakigawatei\\.(github\\.io|com)\\/[\\w\\/.-]+\\.(jpg|webp|png)(\\?v=\\d+)?$/.test(u) ? u : pic());
   } catch (e) { console.warn("xmas", e); }
 }
 check();
