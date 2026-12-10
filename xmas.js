@@ -48,15 +48,15 @@ const sparkles = [];
 const lights = [];
 for (let i = 0; i < 7; i++) {
   const t = i / 6;
-  lights.push({ x: 0.43 + t * 0.17, y: 0.45 - t * 0.08, p: i * 0.6, warm: i % 2 === 0 });
+  lights.push({ x: 0.42 + t * 0.255, y: 0.47 - t * 0.125, p: i * 0.6, warm: i % 2 === 0 });
 }
 for (let i = 1; i < 7; i++) {
   const t = i / 6;
-  lights.push({ x: 0.60 + t * 0.23, y: 0.37 + t * 0.07, p: (i + 7) * 0.6, warm: i % 2 === 1 });
+  lights.push({ x: 0.675 + t * 0.30, y: 0.345 + t * 0.09, p: (i + 7) * 0.6, warm: i % 2 === 1 });
 }
 for (let i = 0; i < 8; i++) {
   const t = i / 7;
-  lights.push({ x: 0.47 + t * 0.26, y: 0.545, p: i * 0.8 + 1.2, warm: true });
+  lights.push({ x: 0.505 + t * 0.365, y: 0.575, p: i * 0.8 + 1.2, warm: true });
 }
 
 // サンタ＆プレゼント

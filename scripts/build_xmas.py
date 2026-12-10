@@ -10,6 +10,8 @@ js=js.replace("setTimeout(() => { if (!santa && !gift) spawnSanta(false); }, 800
 a="function loop(t) {\n"; assert js.count(a)==1
 js=js.replace(a,a+"  if (!on) { running = false; return; }\n  if (t - lastT < 14) { requestAnimationFrame(loop); return; }\n  lastT = t;\n")
 js=re.sub(r"\nrequestAnimationFrame\(loop\);\n+$|\nrequestAnimationFrame\(loop\);\n\n","\n",js)
+for x,y in [("x: 0.43 + t * 0.17, y: 0.45 - t * 0.08","x: 0.42 + t * 0.255, y: 0.47 - t * 0.125"),("x: 0.60 + t * 0.23, y: 0.37 + t * 0.07","x: 0.675 + t * 0.30, y: 0.345 + t * 0.09"),("x: 0.47 + t * 0.26, y: 0.545","x: 0.505 + t * 0.365, y: 0.575")]:
+    assert js.count(x)==1,x; js=js.replace(x,y)   # 屋根と庇の線に電球を合わせる（絵を替えたらここ）
 js=js.replace('for (const l of lights)','for (const l of lightsOn ? lights : [])')
 assert 'lightsOn ? lights' in js
 out='''/* クリスマス（ホームの上の絵・2026-12-11 masa）。scripts/build_xmas.py で作る。
