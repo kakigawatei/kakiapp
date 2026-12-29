@@ -1004,7 +1004,7 @@ window.kakiGift = {
     return c.points;
   }
 };
-/* 季節のおみくじ（2026-12-29 masa・お正月）: 1人1回。受け取りの記録は claimed["kuji2027"]＝日付（本番ルールは claimed が1つ増える書き込みで +500 まで）。中身と期間は season.js が Firestore から読む */
+/* 季節のおみくじ（2026-12-29 masa・お正月）: 1人1回。受け取りの記録は claimed["kuji2027"]＝「日付 運勢 ポイント」（本番ルールは claimed が1つ増える書き込みで +500 まで）。中身と期間は season.js が Firestore から読む */
 window.kakiKuji = {
   state: k => {
     const done = store.s.claimed || {}, t = today();
