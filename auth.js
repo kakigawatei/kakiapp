@@ -454,6 +454,48 @@ window.kakiRedeem = {
   recover: redeemRecover,
 };
 
+/* ---- 季節のおみくじをサーバーで確定する（2026-12-29・引換券と同じ考え方）----
+   1つのトランザクションで「claimed に印を1つ足す＋points＋履歴」を書き、届いてから結果を見せる＝2台で引く・電波を切って引き直す、ができない。
+   もう引いてあれば、前の結果を返す。印の中身は「日付 運勢 ポイント」＝ずっと残る記録（マイページで見られる）。戻り値 { st: ok/done/visit/net/denied, rec } */
+window.kakiKujiSave = async ({ id, points, title, n, minVisits, day }) => {
+  if (!uid || !auth.currentUser || !ready) return { st: "net" };
+  clearTimeout(timer);
+  try { await write(); } catch (e) { const c = errCode(e); logErr("kuji", "flush " + c); window.cloudPush(); return { st: isDenied(c) ? "denied" : "net" }; }   /* 未送信の分が保存できない間は引かせない（他のポイントが消えるのを防ぐ）。後始末はふだんの保存に任せる */
+  const ref = doc(db, "kakiapp_users", uid), now = new Date().toISOString();
+  const row = { d: now.slice(0, 16).replace("T", " "), label: title + "「" + n + "」", points }, rec = day + " " + n + " " + points;
+  const has = d => !!(d.claimed && typeof d.claimed === "object" && d.claimed[id]);
+  let done = null, st = "ok";
+  try {
+    await chained(() => withTimeout(runTransaction(db, async tx => {
+      done = null; st = "ok";
+      const snap = await tx.get(ref);
+      if (!snap.exists()) { st = "net"; return; }
+      const d = snap.data();
+      if (has(d)) { st = "done"; done = d; return; }
+      if ((Array.isArray(d.visits) ? d.visits.length : 0) < (minVisits || 0)) { st = "visit"; return; }
+      tx.set(ref, { points: (Number(d.points) || 0) + points, claimed: { [id]: rec }, tx: unionTx([row], Array.isArray(d.tx) ? d.tx : []), updatedAt: now }, { merge: true });
+    }), 15000, "kuji"));
+  } catch (e) {
+    const c = errCode(e); logErr("kuji", c);
+    if (isDenied(c)) return { st: "denied" };
+    /* 時間切れ・通信エラー: 実は届いていることがある */
+    try { const s = await withTimeout(getDocFromServer(ref), 8000, "kujiCheck"); if (s.exists() && has(s.data())) { st = "done"; done = s.data(); } else return { st: "net" }; }
+    catch (e2) { return { st: "net" }; }
+  }
+  if (st !== "ok" && st !== "done") return { st };
+  const cur = window.kakiGetState();
+  if (st === "ok") {
+    /* 端末も同じだけ動かす（未送信の加点があっても差分はそのまま残る） */
+    cur.points = (Number(cur.points) || 0) + points; cur.tx = unionTx([row], cur.tx);
+    if (cloudBase) cloudBase = { points: cloudBase.points + points, updatedAt: now };
+    const p = readPending(); if (p && p.uid === uid && typeof p.base === "number") { p.base += points; p.tries = []; savePending(p); }
+  }
+  cur.claimed = Object.assign({}, cur.claimed || {}, { [id]: st === "ok" ? rec : done.claimed[id] });
+  window.kakiSetState(cur);
+  if (st === "done") { try { await write(); } catch (e) { logErr("kuji", "resync " + errCode(e)); } return { st, rec: done.claimed[id] }; }   /* 別の端末で引いた分は、ふだんの差分マージで points・履歴が揃う */
+  return { st, rec };
+};
+
 /* ---- SMS（電話番号）認証・試作（?sms=1 のときだけ入口を出す） ---- */
 const SMS_ON = true;   /* 2026-09-11 masa「出して」: 全員に展開（メール登録→電話番号を1回確認→紐付け。1番号1アカウント） */
 if (SMS_ON) { localStorage.setItem("kakiSms", "1"); }   /* 電話番号ログインの入口は出さない（紐付け専用） */

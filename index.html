@@ -625,6 +625,11 @@
       </label>
       <p class="muted" id="pushMsg" style="min-height:1.2em"></p>
     </div>
+    <div class="card" id="kujiCard" hidden>
+      <h2>おみくじの記録</h2>
+      <div id="kujiList"></div>
+      <p class="muted" id="kujiRule" style="font-size:11px;line-height:1.7;margin-top:8px;white-space:pre-line"></p>
+    </div>
     <div class="card">
       <h2>ポイント履歴</h2>
       <div id="txList" class="muted">まだ履歴がありません</div>
@@ -1009,16 +1014,19 @@ window.kakiKuji = {
     if ((store.s.visits || []).length < (k.minVisits || 0)) return "visit";
     return "ok";
   },
-  claim: async (k, points, label) => {
-    if (await syncClock() === null) return "clock";
+  /* 結果はサーバーに保存できてから見せる（auth.js の kakiKujiSave） */
+  claim: async (k, r) => {
+    if (await Promise.race([syncClock(), new Promise(f => setTimeout(() => f(null), 8000))]) === null) return { st: "clock" };
     const st = window.kakiKuji.state(k);
-    if (st !== "ok") return st;
-    if (!/^kuji[0-9a-z]{1,12}$/.test(k.id) || !(Number.isInteger(points) && points > 0 && points <= 100)) return "off";
-    const claimed = Object.assign({}, store.s.claimed || {}); claimed[k.id] = today();
-    store.set({ points: (store.s.points || 0) + points, claimed });
-    logTx(label, points);
-    return "ok";
-  }
+    if (st !== "ok") return { st };
+    if (!/^kuji[0-9a-z]{1,12}$/.test(k.id) || !(Number.isInteger(r.p) && r.p > 0 && r.p <= 100)) return { st: "off" };
+    if (!window.kakiKujiSave) return { st: "net" };
+    return window.kakiKujiSave({ id: k.id, points: r.p, title: k.title, n: r.n, minVisits: k.minVisits || 0, day: today() });
+  },
+  /* 受け取りの印「日付 運勢 ポイント」を読む。無ければ null */
+  read: v => { const m = /^(\d{4}-\d{2}-\d{2}) (\S+) (\d+)$/.exec(String(v || "")); return m ? { d: m[1], n: m[2], p: +m[3] } : null; },
+  drawn: id => window.kakiKuji.read((store.s.claimed || {})[id]),
+  all: () => Object.entries(store.s.claimed || {}).filter(e => /^kuji/.test(e[0])).map(e => window.kakiKuji.read(e[1])).filter(Boolean).sort((x, y) => x.d < y.d ? 1 : -1)
 };
 function fetchCampaigns() {
   if (navigator.onLine === false) return;
@@ -1087,6 +1095,7 @@ function render() {
   try { linksRender(); } catch (e) {}
   const nn = document.getElementById("myNick"); if (nn && document.activeElement !== nn) nn.value = s.nickname || "";
   const tx = s.tx || [];
+  if (window.kakiKujiCard) window.kakiKujiCard();
   document.getElementById("txList").innerHTML = tx.length
     ? tx.map(t => `<div class="itemrow"><span>${txJst(t.d)}　${t.label}</span><span class="pt">${t.points > 0 ? "+" : ""}${t.points}P</span></div>`).join("")
     : "まだ履歴がありません";

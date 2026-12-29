@@ -14,33 +14,50 @@ const DEF = { greet: "謹賀新年", btn: "おみくじを引く", sun: true, ku
 const hero = document.getElementById("hero"), $ = (t, c, p) => { const e = document.createElement(t); if (c) e.className = c; if (p) p.append(e); return e; };
 const box = $("div"); box.id = "seasonBox";
 const sun = $("div", "sun", box), chara = $("img", "chara", box), greet = $("div", "greet", box), btn = $("button", "", box); chara.alt = ""; btn.id = "seasonBtn"; btn.type = "button"; btn.hidden = true;
-const ov = $("div"); ov.id = "kujiOv"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "おみくじ");
+const ov = $("div"); ov.id = "kujiOv"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "おみくじ"); ov.setAttribute("aria-modal", "true");
 const shake = $("img", "shake", ov), slip = $("div", "slip", ov), inn = $("div", "in", slip), close = $("button", "", ov); shake.alt = "おみくじの筒をふるアルパカ"; close.id = "kujiClose"; close.type = "button"; close.textContent = "とじる";
-let cfg = null, busy = false;
+inn.setAttribute("role", "status");
+let cfg = null, busy = false, back = null;
 const okUrl = u => /^https:\/\/kakigawatei\.(github\.io|com)\/[\w\/.-]+\.(jpg|webp|png)(\?v=\d+)?$/.test(u || "") ? u : "";
 const shop = () => ((PREVIEW && q.get("store")) || (typeof store !== "undefined" && store.s.lastStore)) === "sendai" ? "sendai" : "nagaoka";
-const goodKuji = k => !!k && Array.isArray(k.list) && k.list.length > 0 && k.list.every(x => x && typeof x.n === "string" && Number.isInteger(x.p) && x.p > 0 && x.p <= 100 && x.w > 0);
-const saved = id => { try { return JSON.parse(localStorage.getItem("kaki_" + id)); } catch (e) { return null; } };
+const goodKuji = k => !!k && Array.isArray(k.list) && k.list.length > 0 && typeof k.title === "string" && !!k.title && k.list.every(x => x && typeof x.n === "string" && Number.isInteger(x.p) && x.p > 0 && x.p <= 100 && typeof x.w === "number" && x.w > 0) && /^kuji[0-9a-z]{1,12}$/.test(k.id || "") && Number.isInteger(k.minVisits) && k.list.every(x => !/\s/.test(x.n)) && [k.from, k.until].every(d => /^\d{4}-\d{2}-\d{2}$/.test(d || ""));
+/* 記録（日付・運勢・ポイント）から紙を組み立てる。言葉は、今の設定→同梱の順に探す */
+const paper = rec => { if (!rec) return null; const f = l => l.find(x => x.n === rec.n), t = (cfg && cfg.kuji && f(cfg.kuji.list)) || f(DEF.kuji.list) || {}; return { n: rec.n, p: rec.p, m: t.m, a: t.a, d: rec.d }; };
+const drawn = k => paper(window.kakiKuji.drawn(k.id));
+/* マイページの「おみくじの記録」。期間中は決まり（期間・条件・出やすさ）も出す */
+window.kakiKujiCard = () => {
+  const card = document.getElementById("kujiCard"), list = document.getElementById("kujiList"), rule = document.getElementById("kujiRule"); if (!card) return;
+  const all = window.kakiKuji.all(), k = cfg && cfg.kuji, live = !!k && !["off", "clock"].includes(PREVIEW ? "ok" : window.kakiKuji.state(k));
+  card.hidden = !all.length && !live; list.textContent = "";
+  all.forEach(rec => { const row = $("div", "itemrow", list); $("span", "", row).textContent = rec.d.slice(0, 4) + "年　" + rec.n + "　+" + rec.p + "P"; const b = $("button", "kujiSee", row); b.type = "button"; b.textContent = "見る"; b.onclick = () => { if (!ov.parentNode) document.body.append(ov); open(paper(rec), DEF.kuji.title, false); }; });
+  if (!all.length && live) $("div", "muted", list).textContent = "まだ引いていません。ホームの「" + cfg.btn + "」から引けます。";
+  const md = d => d.replace(/^\d+-0?(\d+)-0?(\d+)$/, "$1/$2"), sum = live ? k.list.reduce((x, y) => x + y.w, 0) : 1;
+  rule.textContent = live ? "引ける期間 " + md(k.from) + "〜" + md(k.until) + "・1人1回" + (k.minVisits ? "・来店" + k.minVisits + "回以上の方" : "") + "・無料\n" + k.list.map(x => x.n + " " + x.p + "P（" + Math.round(x.w / sum * 100) + "%）").join("／") + "\nこの企画は柿川亭が行うもので、Apple・Google は関係ありません。" : "";
+};
 function drawBtn() {
   const k = cfg && cfg.kuji, st = !k ? "off" : PREVIEW ? "ok" : window.kakiKuji.state(k);
-  btn.hidden = st === "off" || (st === "done" && !saved(k.id));
+  btn.hidden = st === "off" || (st === "done" && !drawn(k));
   btn.textContent = st === "done" ? "引いたおみくじを見る" : cfg.btn;
 }
 function start(c) {
   cfg = c;
-  hero.style.backgroundImage = 'url("' + (okUrl(c["bg_" + shop()]) || okUrl(c.bg_nagaoka) || "assets/season_bg_nagaoka.jpg") + '")';
+  /* 絵が読めない時は同梱の絵 */
+  const bg = okUrl(c["bg_" + shop()]) || okUrl(c.bg_nagaoka), own = "assets/season_bg_nagaoka.jpg", setBg = u => { hero.style.backgroundImage = 'url("' + u + '")'; };
+  setBg(bg || own); if (bg) { const t = new Image(); t.onerror = () => { if (cfg === c) setBg(own); }; t.src = bg; }
+  chara.onerror = () => { chara.onerror = null; chara.src = "assets/season_chara.webp"; }; shake.onerror = () => { shake.onerror = null; shake.src = "assets/season_kuji.jpg"; };
   chara.src = okUrl(c.chara) || "assets/season_chara.webp"; greet.textContent = c.greet; sun.hidden = !c.sun; sun.style.display = c.sun ? "" : "none";
   shake.src = okUrl(c.kujiImg) || "assets/season_kuji.jpg"; const s = okUrl(c.slip); slip.style.backgroundImage = s ? 'url("' + s + '")' : "";
   if (!box.parentNode) { hero.append(box); document.body.append(ov); }
-  hero.classList.add("season"); drawBtn();
+  hero.classList.add("season"); drawBtn(); window.kakiKujiCard();
 }
-function stop() { if (!cfg) return; cfg = null; hero.classList.remove("season"); hero.style.backgroundImage = ""; ov.className = ""; }
+function stop() { if (!cfg) return; cfg = null; hero.classList.remove("season"); hero.style.backgroundImage = ""; ov.className = ""; window.kakiKujiCard(); }
 function open(r, title, isNew) {
   inn.textContent = "";
   $("div", "t", inn).textContent = title; $("div", "big", inn).textContent = r.n; $("div", "m", inn).textContent = r.m || "";
   if (Array.isArray(r.a) && r.a.length) { const d = $("dl", "", inn); r.a.slice(0, 3).forEach(x => { $("dt", "", d).textContent = x[0]; $("dd", "", d).textContent = x[1]; }); }
   $("div", "p", inn).textContent = isNew ? "+" + r.p + "P" : r.p + "P 受け取りました";
-  ov.className = "show s2"; close.focus();
+  if (!isNew && r.d) $("div", "dt2", inn).textContent = r.d.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, "$1年$2月$3日に引きました");
+  if (!back) back = document.activeElement; ov.className = "show s2"; close.focus();
 }
 function pick(list) {
   if (PREVIEW && list[+q.get("r")] && q.get("r") !== null) return list[+q.get("r")];
@@ -48,23 +65,26 @@ function pick(list) {
   for (const r of list) { x -= r.w; if (x < 0) return r; }
   return list[list.length - 1];
 }
-const SAY = { clock: "時計の確認ができませんでした。電波の良い所でもう一度お試しください。", visit: "おみくじは、来店が1回以上の方が引けます。お店でチェックインしてから、もう一度開いてください。", off: "おみくじの期間は終わりました。", done: "おみくじは、1人1回です。" };
+const SAY = { clock: "時計の確認ができませんでした。電波の良い所でもう一度お試しください。", visit: "おみくじは、来店が1回以上の方が引けます。お店でチェックインしてから、もう一度開いてください。", off: "おみくじの期間は終わりました。", done: "おみくじは、1人1回です。", net: "通信できませんでした。電波の良い所で、もう一度お試しください。", denied: "保存できませんでした。アプリを開き直して、もう一度お試しください。" };
 btn.addEventListener("click", async () => {
   if (busy || !cfg) return; busy = true;
   const k = cfg.kuji;
   try {
     let st = PREVIEW ? "ok" : window.kakiKuji.state(k);
-    if (st === "done") { const s = saved(k.id); if (s) open(s, k.title, false); else alert(SAY.done); return; }
+    if (st === "done") { const s = drawn(k); if (s) open(s, k.title, false); else alert(SAY.done); return; }
     if (st !== "ok" && st !== "clock") { alert(SAY[st]); return; }
     ov.className = "show s1";
     const r = pick(k.list), wait = new Promise(f => setTimeout(f, 1700));
-    st = PREVIEW ? "ok" : await window.kakiKuji.claim(k, r.p, k.title + "「" + r.n + "」");
-    if (st !== "ok") { ov.className = ""; alert(SAY[st]); return; }
-    if (!PREVIEW) { try { localStorage.setItem("kaki_" + k.id, JSON.stringify(r)); } catch (e) {} }
-    await wait; open(r, k.title, true);
+    const got = PREVIEW ? { st: "ok" } : await window.kakiKuji.claim(k, r);
+    await wait;
+    const show = PREVIEW ? r : (got.st === "ok" || got.st === "done") && paper(window.kakiKuji.read(got.rec));
+    if (show) open(show, k.title, got.st === "ok");
+    else { ov.className = ""; alert(SAY[got.st] || SAY.net); }
+  } catch (e) { console.warn("kuji", e); ov.className = ""; alert(SAY.net);
   } finally { busy = false; if (cfg) drawBtn(); }
 });
-close.addEventListener("click", () => { ov.className = ""; if (cfg) drawBtn(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && ov.classList.contains("s2")) close.click(); });
+close.addEventListener("click", () => { ov.className = ""; if (cfg) drawBtn(); if (back && back.focus) back.focus(); back = null; });
 async function check() {
   if (PREVIEW) { start(DEF); return; }
   try {
@@ -77,6 +97,7 @@ async function check() {
     let kuji = null; try { kuji = sv("kuji") ? JSON.parse(sv("kuji")) : null; } catch (e) { console.warn("season kuji", e); }
     const c = { greet: sv("greet"), btn: sv("btn") || DEF.btn, sun: bv("sun"), kuji: goodKuji(kuji) ? kuji : null };
     ["bg_nagaoka", "bg_sendai", "chara", "kujiImg", "slip"].forEach(k => { c[k] = sv(k); });
+    if (hero.classList.contains("xmas")) return;   /* クリスマスの絵が出ている間は重ねない */
     if (!ov.classList.contains("show")) start(c);
   } catch (e) { console.warn("season", e); }
 }
