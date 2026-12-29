@@ -315,6 +315,7 @@
 </style>
 <link rel="stylesheet" href="kintsugi-repair.css">
 <link rel="stylesheet" href="xmas.css?v=1">
+<link rel="stylesheet" href="season.css?v=1">
 </head>
 <body>
 
@@ -996,6 +997,27 @@ window.kakiGift = {
     store.set({ points: (store.s.points || 0) + c.points, claimed });
     logTx(c.title || "プレゼント", c.points);
     return c.points;
+  }
+};
+/* 季節のおみくじ（2026-12-29 masa・お正月）: 1人1回。受け取りの記録は claimed["kuji2027"]＝日付（本番ルールは claimed が1つ増える書き込みで +500 まで）。中身と期間は season.js が Firestore から読む */
+window.kakiKuji = {
+  state: k => {
+    const done = store.s.claimed || {}, t = today();
+    if (done[k.id]) return "done";
+    if (clockOffset === null) return "clock";
+    if (!k.from || !k.until || t < k.from || t > k.until) return "off";
+    if ((store.s.visits || []).length < (k.minVisits || 0)) return "visit";
+    return "ok";
+  },
+  claim: async (k, points, label) => {
+    if (await syncClock() === null) return "clock";
+    const st = window.kakiKuji.state(k);
+    if (st !== "ok") return st;
+    if (!/^kuji[0-9a-z]{1,12}$/.test(k.id) || !(Number.isInteger(points) && points > 0 && points <= 100)) return "off";
+    const claimed = Object.assign({}, store.s.claimed || {}); claimed[k.id] = today();
+    store.set({ points: (store.s.points || 0) + points, claimed });
+    logTx(label, points);
+    return "ok";
   }
 };
 function fetchCampaigns() {
@@ -2393,6 +2415,7 @@ try { crowdRender(); } catch (e) {}
 render();
 </script>
 <script src="xmas.js?v=1"></script>
+<script src="season.js?v=1"></script>
 <script type="module" src="auth.js"></script>
 </body>
 </html>
