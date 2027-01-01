@@ -46,6 +46,7 @@ window.KAKI_CONFIG = {
   crowdStores: [
     { storeId: "nagaoka", name: "長岡本店", doc: "crowd_nagaoka", enabled: true, counterMax: 6, tables: 2, perTable: 3, staleMin: 5, yellow: 6, red: 12,
       openText: "11:00〜14:30／17:00〜20:00",
+      closedDays: ["2027-01-01", "2027-01-02"],   // 店の休みの日（YYYY-MM-DD）。その日は終日「本日はお休みです」。店のカメラ側（Pi の closed_days.txt）にも同じ日を入れる
       hours: [{ days: [0, 1, 2, 3, 4, 5, 6], open: "10:50", close: "14:50" }, { days: [0, 1, 2, 3, 4, 5, 6], open: "16:50", close: "20:45" }] },
     // 仙台連坊店（カメラ設置済み・営業時間と席数は未確認＝確かめてから enabled:true にする）
     // { storeId: "sendai", name: "仙台連坊店", doc: "crowd_sendai", enabled: false, counterMax: ?, tables: ?, perTable: 3, staleMin: 5, yellow: ?, red: ?, openText: "", hours: [] },

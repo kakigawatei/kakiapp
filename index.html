@@ -2379,6 +2379,13 @@ function crowdInHours(cfg) {
   const toMin = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return m ? (+m[1]) * 60 + (+m[2]) : -1; };
   return (cfg.hours || []).some(h => (h.days || []).includes(dow) && mi >= toMin(h.open) && mi < toMin(h.close));
 }
+/* 店の休みの日（config.js の closedDays）なら、次に開く日を「1/3（日）」の形で返す。休みでなければ "" */
+function crowdClosedUntil(cfg) {
+  const cl = cfg.closedDays || [], day = n => new Date(nowMs() + 9 * 3600e3 + n * 86400e3), key = d => d.toISOString().slice(0, 10);
+  if (!cl.includes(key(day(0)))) return "";
+  let n = 1; while (n < 60 && cl.includes(key(day(n)))) n++;
+  const d = day(n); return (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "（" + "日月火水木金土"[d.getUTCDay()] + "）";
+}
 function crowdRenderOne(cfg, card) {
   const q = c => card.querySelector(c), msg = q(".cr-msg"), seats = q(".cr-seats"), at = q(".cr-at");
   const show = (lv, text, seatHtml, atText) => {
@@ -2386,6 +2393,8 @@ function crowdRenderOne(cfg, card) {
     seats.style.display = seatHtml ? "" : "none"; seats.innerHTML = seatHtml || "";
     at.textContent = atText || "";
   };
+  const re = crowdClosedUntil(cfg);
+  if (re) { show("none", "本日はお休みです", "", re + "から営業します"); return; }
   if (!crowdInHours(cfg)) { show("none", "営業時間外", "", cfg.openText ? "営業中（" + cfg.openText + "）に、席の空きをお知らせします" : "営業中に、席の空きをお知らせします"); return; }
   const d = window.kakiCrowd && window.kakiCrowd[cfg.storeId] && window.kakiCrowd[cfg.storeId].data;
   const ms = d && (d.updatedAtMs || Date.parse(d.at || ""));
